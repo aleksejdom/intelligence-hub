@@ -2,9 +2,9 @@
 FROM node:22-alpine AS web
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN NODE_ENV=development npm ci --include=dev --no-audit --no-fund
 COPY web/ ./
-RUN npm run build
+RUN NODE_ENV=production npx vite build
 
 # ---------- 2) WordPress-Plugin als ZIP paketieren ----------
 FROM alpine:3.21 AS plugin
