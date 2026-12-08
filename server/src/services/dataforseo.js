@@ -36,7 +36,8 @@ export async function mode() {
   return m === 'sandbox' ? 'sandbox' : 'live';
 }
 
-export class DfsError extends Error { constructor(m, status = 502) { super(m); this.status = status; } }
+// 424 = Fehler der externen Datenquelle; Meldung wird der Oberfläche angezeigt (nicht als „Interner Fehler“ maskiert)
+export class DfsError extends Error { constructor(m, status = 424) { super(m); this.status = status; } }
 
 async function raw(method, path, body) {
   const creds = await getDfsCredentials();
