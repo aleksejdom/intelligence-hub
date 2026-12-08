@@ -33,7 +33,7 @@ async function full() {
   ok('Kunde anlegen', c.status === 200);
   ok('SSRF: Metadaten-IP gesperrt', (await call('POST', '/api/sites', { client_id: c.data.id, name: 'x', url: 'http://169.254.169.254/' })).status === 400);
   ok('SSRF: interner Hostname gesperrt', (await call('POST', '/api/sites', { client_id: c.data.id, name: 'x', url: 'http://zye7uncxa1atftstnsgobixp:5432/' })).status === 400);
-  const s = await call('POST', '/api/sites', { client_id: c.data.id, name: 'ad-d.info', url: 'https://www.ad-d.info/', crawl_limit: 40, brand_terms: ['Aleksej Domovec', 'ad-d'] });
+  const s = await call('POST', '/api/sites', { client_id: c.data.id, name: 'ad-d.info', url: 'https://www.ad-d.info/', crawl_limit: 40, respect_robots: false, brand_terms: ['Aleksej Domovec', 'ad-d'] });
   ok('Website anlegen', s.status === 200, s.data.url);
   const sid = s.data.id;
   await call('POST', `/api/sites/${sid}/keywords`, { keywords: ['webdesign stuttgart', 'digital designer stuttgart', '3d visualisierung'] });

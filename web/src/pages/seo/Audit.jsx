@@ -30,6 +30,7 @@ export default function SeoAudit() {
       <PageHeader crumbs={siteCrumbs(site, { label: 'SEO Intelligence', to: '/seo' }, 'Website-Audit')} title="Website-Audit"
         description="Technischer SEO-Audit und Onpage-Analyse aller gecrawlten Unterseiten – unabhängig von der Google Search Console."
         actions={<CrawlControl siteId={sid} onDone={() => { tasks.reload(); crawl.reload(); sum.reload(); }} />} />
+      {lc?.stats?.startBlocked && <Notice tone="red" className="mb-3">Die robots.txt dieser Website sperrt alle Crawler (z. B. „Disallow: /“). Deshalb wurden keine Seiten analysiert – auch Google und KI-Crawler dürfen die Seite nicht erfassen. Für einen Audit trotzdem: unter „Kunden & Websites“ die Option „robots.txt beim Crawlen beachten“ deaktivieren.</Notice>}
       {lc?.stats?.limitReached && <Notice tone="amber" className="mb-3">Seitenlimit von {site.crawl_limit} erreicht – {num(st.remainingQueue)} weitere gefundene URLs wurden nicht analysiert. Limit unter „Kunden & Websites“ erhöhen.</Notice>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
         <Stat label="Letzter Crawl" value={lc ? (lc.status === 'complete' ? num(lc.pages_crawled) + ' URLs' : lc.status) : '–'} sub={lc ? dateTime(lc.finished_at || lc.started_at) : ''} />

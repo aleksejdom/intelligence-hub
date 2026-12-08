@@ -326,6 +326,7 @@ export async function runCrawl(crawlId) {
     const stats = {
       robotsStatus, aiAccess, llmsTxt, sitemapUrls: sitemapSet.size, limitReached: crawled >= limit && queue.length > 0,
       remainingQueue: queue.length, externalChecked: externals.size,
+      startBlocked: !!(crawl.respect_robots && robots && !isAllowed(robots, config.userAgent, start.toString())),
       linkedFrom: Object.fromEntries([...linkedFrom].slice(0, 5000))
     };
     await q(`UPDATE crawls SET status='complete', finished_at=now(), pages_crawled=$2, pages_found=$3, robots_txt=$4, sitemaps=$5, stats=$6 WHERE id=$1`,
