@@ -4,6 +4,7 @@ import { sessionUser } from './auth.js';
 import { sha256, randomToken } from '../lib/security.js';
 import { assertSafeUrl } from '../lib/safeFetch.js';
 import { bareHost } from '../services/crawler.js';
+import { PATH_SQL } from './connector.js';
 import { enqueue } from '../jobs/queue.js';
 import * as budget from '../services/budget.js';
 import * as dfs from '../services/dataforseo.js';
@@ -41,7 +42,8 @@ const SiteInput = z.object({
   rank_frequency: z.enum(['weekly', 'off']).optional(),
   crawl_limit: z.number().int().min(1).max(5000).optional(),
   respect_robots: z.boolean().optional(),
-  gsc_property: z.string().max(300).nullable().optional()
+  gsc_property: z.string().max(300).nullable().optional(),
+  wp_allowed_hosts: z.array(z.string().trim().min(3).max(200)).max(10).optional()
 });
 
 function cleanSiteUrl(raw) {
@@ -49,6 +51,10 @@ function cleanSiteUrl(raw) {
   if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
   const parsed = assertSafeUrl(u);
   return parsed.origin + (parsed.pathname === '/' ? '/' : parsed.pathname);
+}
+
+function cleanHosts(list) {
+  return [...new Set(list.map(h => { const v = h.replace(/^https?:\/\//i, '').split('/')[0].toLowerCase(); if (!/^[a-z0-9.-]+(:\d+)?$/.test(v) || !v.includes('.')) throw bad(`Ungültige Adresse: ${h}`); return bareHost(v); }))];
 }
 
 const csvEscape = v => { const s = v == null ? '' : String(v); return /[",;\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -144,10 +150,11 @@ export default async function apiRoutes(app) {
     const b = SiteInput.partial().parse(req.body);
     const url = b.url ? cleanSiteUrl(b.url) : s.url;
     const r = await one(`UPDATE sites SET client_id=$2, name=$3, url=$4, host=$5, brand_terms=$6, language_code=$7, location_code=$8, location_name=$9, device=$10,
-      rank_depth=$11, rank_frequency=$12, crawl_limit=$13, respect_robots=$14, gsc_property=$15 WHERE id=$1 RETURNING *`,
+      rank_depth=$11, rank_frequency=$12, crawl_limit=$13, respect_robots=$14, gsc_property=$15, wp_allowed_hosts=$16 WHERE id=$1 RETURNING *`,
     [s.id, b.client_id || s.client_id, b.name || s.name, url, bareHost(new URL(url).hostname), b.brand_terms || s.brand_terms, b.language_code || s.language_code, b.location_code || s.location_code,
       b.location_name || s.location_name, b.device || s.device, b.rank_depth || s.rank_depth, b.rank_frequency || s.rank_frequency, b.crawl_limit || s.crawl_limit, b.respect_robots ?? s.respect_robots,
-      b.gsc_property !== undefined ? b.gsc_property : s.gsc_property]);
+      b.gsc_property !== undefined ? b.gsc_property : s.gsc_property,
+      b.wp_allowed_hosts ? cleanHosts(b.wp_allowed_hosts) : s.wp_allowed_hosts]);
     return publicSite(r);
   });
   app.delete('/api/sites/:id', async req => {
@@ -173,7 +180,7 @@ export default async function apiRoutes(app) {
     return { requested: true, note: 'Das Plugin synchronisiert beim nächsten Abruf (spätestens nach ca. 1 Stunde) oder sofort über „Jetzt synchronisieren“ in WordPress.' };
   });
   app.get('/api/wp/connections', async () => {
-    const rows = await many(`SELECT s.id, s.name, s.url, s.wp_key_prefix, s.wp_key_created, s.wp_connected_at, s.wp_last_seen, s.wp_last_sync, s.wp_info, s.wp_sync_requested, c.name AS client_name,
+    const rows = await many(`SELECT s.id, s.name, s.url, s.wp_allowed_hosts, s.wp_key_prefix, s.wp_key_created, s.wp_connected_at, s.wp_last_seen, s.wp_last_sync, s.wp_info, s.wp_sync_requested, c.name AS client_name,
       (SELECT COUNT(*)::int FROM wp_content w WHERE w.site_id=s.id) AS items,
       (SELECT COUNT(*)::int FROM wp_content w WHERE w.site_id=s.id AND w.changed_at > now() - interval '7 days') AS changed_7d
       FROM sites s JOIN clients c ON c.id=s.client_id ORDER BY c.name, s.name`);
@@ -216,7 +223,7 @@ export default async function apiRoutes(app) {
     const p = await one('SELECT * FROM pages WHERE id=$1', [uuid.parse(req.params.id)]);
     if (!p) throw notFound();
     const tasks = await many(`SELECT * FROM tasks WHERE site_id=$1 AND url=$2 ORDER BY status='done', impact_score DESC`, [p.site_id, p.url]);
-    const wp = await one(`SELECT * FROM wp_content WHERE site_id=$1 AND rtrim(url,'/')=rtrim($2,'/')`, [p.site_id, p.final_url || p.url]);
+    const wp = await one(`SELECT * FROM wp_content WHERE site_id=$1 AND ${PATH_SQL('url')}=${PATH_SQL('$2::text')}`, [p.site_id, p.final_url || p.url]);
     const crawl = await one('SELECT stats FROM crawls WHERE id=$1', [p.crawl_id]);
     const keywords = await many(`SELECT id, keyword, last_position, search_volume FROM keywords WHERE site_id=$1 AND (rtrim(last_url,'/')=rtrim($2,'/') OR rtrim(target_url,'/')=rtrim($2,'/'))`, [p.site_id, p.url]);
     return { page: p, tasks, wp, keywords, linkedFrom: crawl?.stats?.linkedFrom?.[p.url] || [], geoScore: geo.pageScore(p) };
@@ -248,8 +255,8 @@ export default async function apiRoutes(app) {
     if (f.status && f.status !== 'all') { params.push(f.status.split(',')); where.push(`t.status = ANY($${params.length})`); }
     if (f.url) { params.push(f.url); where.push(`t.url=$${params.length}`); }
     return many(`SELECT t.*, s.name AS site_name, c.name AS client_name,
-        (SELECT edit_url FROM wp_content w WHERE w.site_id=t.site_id AND rtrim(w.url,'/')=rtrim(t.url,'/') LIMIT 1) AS wp_edit_url,
-        (SELECT builder_edit_url FROM wp_content w WHERE w.site_id=t.site_id AND rtrim(w.url,'/')=rtrim(t.url,'/') LIMIT 1) AS wp_builder_edit_url
+        (SELECT edit_url FROM wp_content w WHERE w.site_id=t.site_id AND ${PATH_SQL('w.url')}=${PATH_SQL('t.url')} LIMIT 1) AS wp_edit_url,
+        (SELECT builder_edit_url FROM wp_content w WHERE w.site_id=t.site_id AND ${PATH_SQL('w.url')}=${PATH_SQL('t.url')} LIMIT 1) AS wp_builder_edit_url
       FROM tasks t JOIN sites s ON s.id=t.site_id JOIN clients c ON c.id=s.client_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE t.status WHEN 'in_progress' THEN 0 WHEN 'open' THEN 1 ELSE 2 END, t.impact_score DESC, t.created_at LIMIT 5000`, params);
   });

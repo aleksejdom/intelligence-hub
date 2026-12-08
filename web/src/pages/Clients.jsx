@@ -13,13 +13,13 @@ const COUNTRIES = [
 ];
 
 function SiteDialog({ open, onClose, clientId, site, onSaved }) {
-  const [f, setF] = useState(() => site ? { ...site, brand: (site.brand_terms || []).join(', ') } : { name: '', url: '', brand: '', location_code: 2276, location_name: 'Germany', device: 'desktop', rank_depth: 20, rank_frequency: 'weekly', crawl_limit: 500, respect_robots: true, language_code: 'de' });
+  const [f, setF] = useState(() => site ? { ...site, brand: (site.brand_terms || []).join(', '), wphosts: (site.wp_allowed_hosts || []).join(', ') } : { name: '', url: '', brand: '', location_code: 2276, location_name: 'Germany', device: 'desktop', rank_depth: 20, rank_frequency: 'weekly', crawl_limit: 500, respect_robots: true, language_code: 'de', wphosts: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const save = async () => {
     setBusy(true); setError(null);
-    const body = { client_id: clientId, name: f.name, url: f.url, brand_terms: f.brand.split(',').map(s => s.trim()).filter(Boolean), location_code: Number(f.location_code), location_name: f.location_name, device: f.device, rank_depth: Number(f.rank_depth), rank_frequency: f.rank_frequency, crawl_limit: Number(f.crawl_limit), respect_robots: f.respect_robots, language_code: f.language_code };
+    const body = { client_id: clientId, name: f.name, url: f.url, brand_terms: f.brand.split(',').map(s => s.trim()).filter(Boolean), location_code: Number(f.location_code), location_name: f.location_name, device: f.device, rank_depth: Number(f.rank_depth), rank_frequency: f.rank_frequency, crawl_limit: Number(f.crawl_limit), respect_robots: f.respect_robots, language_code: f.language_code, wp_allowed_hosts: (f.wphosts || '').split(',').map(s => s.trim()).filter(Boolean) };
     try { const s = site ? await patch(`/api/sites/${site.id}`, body) : await post('/api/sites', body); onSaved(s); onClose(); } catch (e) { setError(e); } finally { setBusy(false); }
   };
   return (
@@ -42,6 +42,7 @@ function SiteDialog({ open, onClose, clientId, site, onSaved }) {
         <Field label="Ergebnistiefe Rankings" hint="Top 20 Standard; mehr kostet mehr"><Select value={f.rank_depth} onChange={e => set('rank_depth', e.target.value)}>{[10, 20, 30, 50, 100].map(d => <option key={d} value={d}>Top {d}</option>)}</Select></Field>
         <Field label="Ranking-Tracking"><Select value={f.rank_frequency} onChange={e => set('rank_frequency', e.target.value)}><option value="weekly">Wöchentlich</option><option value="off">Nur manuell</option></Select></Field>
         <Field label="Max. Seiten pro Crawl"><Input type="number" min="1" max="5000" value={f.crawl_limit} onChange={e => set('crawl_limit', e.target.value)} /></Field>
+        <Field label="Zusätzliche WordPress-Adressen (optional)" hint="Kommagetrennt, z. B. staging.beispiel.de – nur nötig, wenn WordPress unter einer anderen Domain läuft als die Website" className="md:col-span-2"><Input value={f.wphosts} onChange={e => set('wphosts', e.target.value)} placeholder="staging.beispiel.de, wp.beispiel.de" /></Field>
         <div className="flex items-end pb-1"><Toggle checked={f.respect_robots} onChange={v => set('respect_robots', v)} label="robots.txt beim Crawlen beachten" /></div>
       </div>
       <ErrorBox error={error} className="mt-3" />

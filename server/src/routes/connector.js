@@ -17,9 +17,15 @@ async function siteFromKey(req, reply) {
   return site;
 }
 
-function hostMatches(site, siteUrl) {
-  try { return bareHost(new URL(siteUrl).hostname) === bareHost(new URL(site.url).hostname); } catch { return false; }
+// Erlaubt: Host der Website im Hub + ausdrücklich hinterlegte zusätzliche WordPress-Adressen
+function allowedHosts(site) {
+  return [bareHost(new URL(site.url).hostname), ...(site.wp_allowed_hosts || []).map(h => bareHost(h))];
 }
+function hostMatches(site, siteUrl) {
+  try { return allowedHosts(site).includes(bareHost(new URL(siteUrl).hostname)); } catch { return false; }
+}
+// Pfadvergleich, damit Aufgaben auch bei abweichender WordPress-Domain der richtigen Seite zugeordnet werden
+export const PATH_SQL = col => `rtrim(regexp_replace(${col}, '^https?://[^/]+', ''), '/')`;
 
 const SeoSchema = z.object({
   plugin: z.string().max(40).nullable().optional(),
@@ -53,7 +59,7 @@ export default async function connectorRoutes(app) {
   app.post('/api/connector/v1/test', { config: rl }, async (req, reply) => {
     const site = await siteFromKey(req, reply); if (!site) return;
     const b = z.object({ site_url: z.string().url().max(500) }).partial().parse(req.body || {});
-    return { ok: true, site: site.name, url: site.url, host_match: b.site_url ? hostMatches(site, b.site_url) : null, server_time: new Date().toISOString() };
+    return { ok: true, site: site.name, url: site.url, allowed_hosts: allowedHosts(site), detected: b.site_url || null, host_match: b.site_url ? hostMatches(site, b.site_url) : null, server_time: new Date().toISOString() };
   });
 
   app.post('/api/connector/v1/connect', { config: rl }, async (req, reply) => {
@@ -63,7 +69,7 @@ export default async function connectorRoutes(app) {
       plugin_version: z.string().max(20), integrations: z.record(z.string(), z.union([z.boolean(), z.string().max(40)])).optional(),
       post_types: z.array(z.string().max(60)).max(100).optional()
     }).parse(req.body);
-    if (!hostMatches(site, b.site_url)) return reply.code(400).send({ error: `Die WordPress-Adresse (${b.site_url}) passt nicht zur im Hub hinterlegten Website (${site.url}).` });
+    if (!hostMatches(site, b.site_url)) return reply.code(400).send({ error: `Die WordPress-Adresse (${b.site_url}) passt nicht zur im Hub hinterlegten Website (${site.url}). Im Hub unter „Kunden & Websites“ → Website bearbeiten → „Zusätzliche WordPress-Adressen“ ergänzen.` });
     await q(`UPDATE sites SET wp_connected_at=COALESCE(wp_connected_at, now()), wp_info=$2, wp_sync_requested=true WHERE id=$1`, [site.id, JSON.stringify({ ...b, connected_at: new Date().toISOString() })]);
     await logInfo(`WordPress verbunden: ${site.name}`, { site: site.id, plugin: b.plugin_version });
     return { ok: true, site: site.name };
@@ -105,7 +111,7 @@ export default async function connectorRoutes(app) {
   app.get('/api/connector/v1/tasks', { config: rl }, async (req, reply) => {
     const site = await siteFromKey(req, reply); if (!site) return;
     const rows = await many(`SELECT t.id, t.module, t.url, t.element, t.problem, t.recommendation, t.priority, t.status, t.keyword, w.wp_id
-      FROM tasks t LEFT JOIN wp_content w ON w.site_id=t.site_id AND rtrim(w.url,'/')=rtrim(t.url,'/')
+      FROM tasks t LEFT JOIN wp_content w ON w.site_id=t.site_id AND ${PATH_SQL('w.url')}=${PATH_SQL('t.url')}
       WHERE t.site_id=$1 AND t.status IN ('open','in_progress') ORDER BY t.impact_score DESC LIMIT 300`, [site.id]);
     return { site: site.name, hub_url: null, tasks: rows };
   });

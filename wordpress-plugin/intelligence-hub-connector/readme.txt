@@ -4,7 +4,7 @@ Tags: seo, geo, audit, connector
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 
 Verbindet eine WordPress-Website lesend mit dem Intelligence Hub (SEO & GEO).
@@ -36,6 +36,9 @@ Sicherheit:
 4. „Verbindung testen“, dann „Verbindung herstellen“.
 
 == Changelog ==
+
+= 1.0.1 =
+* Zeigt die erkannte WordPress-Adresse an und erklärt Adressabweichungen; unterstützt zusätzliche erlaubte Adressen im Hub.
 
 = 1.0.0 =
 * Erste Version.

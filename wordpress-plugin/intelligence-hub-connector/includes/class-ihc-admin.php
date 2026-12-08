@@ -68,7 +68,8 @@ class IHC_Admin {
 				self::redirect( 'error', 'Verbindungstest fehlgeschlagen: ' . $r->get_error_message() );
 			}
 			if ( isset( $r['host_match'] ) && false === $r['host_match'] ) {
-				self::redirect( 'warning', sprintf( 'Schlüssel gültig für „%s“ (%s), aber die Adresse dieser WordPress-Installation passt nicht dazu.', $r['site'], $r['url'] ) );
+				$allowed = ! empty( $r['allowed_hosts'] ) ? implode( ', ', (array) $r['allowed_hosts'] ) : $r['url'];
+				self::redirect( 'warning', sprintf( 'Schlüssel gültig für „%s“ (%s), aber diese WordPress-Installation meldet die Adresse %s. Erlaubt sind: %s. Lösung: im Intelligence Hub unter „Kunden & Websites“ → Website bearbeiten → „Zusätzliche WordPress-Adressen“ den Host %s eintragen – oder unter Einstellungen → Allgemein die Website-Adresse korrigieren.', $r['site'], $r['url'], home_url(), $allowed, wp_parse_url( home_url(), PHP_URL_HOST ) ) );
 			}
 			self::redirect( 'success', sprintf( 'Verbindung erfolgreich: Schlüssel gehört zu „%s“.', $r['site'] ) );
 		}
@@ -156,6 +157,7 @@ class IHC_Admin {
 	private static function render_connection( $s ) {
 		$status = $s['connected'] ? '<span style="color:#008a20">● Verbunden</span>' : ( $s['key'] ? '<span style="color:#996800">● Schlüssel hinterlegt, nicht verbunden</span>' : '<span style="color:#646970">● Nicht verbunden</span>' );
 		echo '<table class="form-table" role="presentation"><tbody>';
+		echo '<tr><th>Adresse dieser Website</th><td><code>' . esc_html( home_url() ) . '</code><p class="description">Muss im Intelligence Hub als Website-URL oder als zusätzliche WordPress-Adresse hinterlegt sein.</p></td></tr>';
 		echo '<tr><th>Verbindungsstatus</th><td>' . wp_kses_post( $status ) . '</td></tr>';
 		echo '<tr><th>Letzte Synchronisierung</th><td>' . esc_html( $s['last_sync'] ? $s['last_sync'] : '–' ) . ( $s['last_result'] ? '<br><span class="description">' . esc_html( $s['last_result'] ) . '</span>' : '' ) . '</td></tr>';
 		if ( $s['last_error'] ) {
