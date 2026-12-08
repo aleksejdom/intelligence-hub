@@ -84,7 +84,7 @@ async function main() {
   await migrate();
   await ensureAdmin();
   const app = await buildApp();
-  await app.listen({ port: config.port, host: '0.0.0.0' });
+  await app.listen({ port: config.port, host: '::' }); // Dual-Stack: IPv4 + IPv6 (localhost-Healthchecks)
   console.log(`Intelligence Hub läuft auf Port ${config.port}`);
   startWorker(config.workerConcurrency);
   if (config.enableScheduler) startScheduler();
