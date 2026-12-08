@@ -84,7 +84,11 @@ async function main() {
   await migrate();
   await ensureAdmin();
   const app = await buildApp();
-  await app.listen({ port: config.port, host: '::' }); // Dual-Stack: IPv4 + IPv6 (localhost-Healthchecks)
+  // Dual-Stack (IPv4 + IPv6), Fallback auf IPv4, falls IPv6 im Container deaktiviert ist
+  try { await app.listen({ port: config.port, host: '::' }); } catch (e) {
+    if (e.code !== 'EAFNOSUPPORT' && e.code !== 'EADDRNOTAVAIL') throw e;
+    await app.listen({ port: config.port, host: '0.0.0.0' });
+  }
   console.log(`Intelligence Hub läuft auf Port ${config.port}`);
   startWorker(config.workerConcurrency);
   if (config.enableScheduler) startScheduler();
