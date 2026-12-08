@@ -6,7 +6,7 @@
 |---|---|---|
 | Projekt | Intelligence Hub | `e9apworqqozlqvlknkilxffe` (Environment `production`) |
 | Datenbank | postgresql-intelligence-hub (postgres:16-alpine, Limit 512 MB) | `zye7uncxa1atftstnsgobixp` |
-| Anwendung | intelligence-hub (Dockerfile, Port 3000, Limit 768 MB) | siehe Coolify |
+| Anwendung | intelligence-hub (Dockerfile, Port 3000, Limit 768 MB) | `yf1muum0tu7ucvarguupqrzk` |
 | Server | localhost (Hetzner, Traefik, Let's Encrypt) | `yylj90lmskezqcwe37de5ldj` |
 
 - **Domain**: `https://intellect-hub.ad-d.info` – HTTPS über Traefik/Let's Encrypt (DNS-A-Record → 167.233.142.76).
@@ -33,6 +33,17 @@ MONTHLY_BUDGET_USD=10
 DATAFORSEO_LOGIN=
 DATAFORSEO_PASSWORD=
 ```
+
+## Live-Tests im Container
+
+In Coolify (Anwendung → *Scheduled Tasks*, deaktiviert, nur manuell ausführen):
+
+- `smoketest` – `node server/src/cli/smoke.js full`: 30 End-to-End-Prüfungen (Login, CSRF, SSRF, Crawler, SEO/GEO-Audit, DataForSEO im Testmodus, Budget, WordPress-Connector, Plugin-Download). Legt Kunde „Smoketest“ an.
+- `persist-check` – prüft nach einem Redeployment, ob die Testdaten noch vorhanden sind.
+- `smoketest-cleanup` – entfernt die Testdaten wieder.
+- `inspect` – zeigt die letzten Crawls/Seiten (Diagnose).
+
+Hinweis: Die Smoketests melden sich mit `ADMIN_EMAIL`/`ADMIN_INITIAL_PASSWORD` an. Nach einer Passwortänderung `SMOKE_EMAIL`/`SMOKE_PASSWORD` setzen.
 
 ## Backups
 
