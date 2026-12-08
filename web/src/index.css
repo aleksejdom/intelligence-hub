@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --color-accent: #5b5bd6;
+  --color-accent-fg: #ffffff;
+  --color-seo: #2563eb;
+  --color-geo: #0d9488;
+}
+
+@layer base {
+  html { font-size: 14px; -webkit-font-smoothing: antialiased; }
+  body { overflow-x: clip; @apply bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100; font-feature-settings: "cv11", "ss01"; }
+  ::selection { background: color-mix(in srgb, var(--color-accent) 25%, transparent); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; border-radius: 4px; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(161 161 170 / .4) transparent; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900; }
+  .input { @apply h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-[13px] text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-zinc-400 focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-600; }
+  .label { @apply mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400; }
+  .muted { @apply text-zinc-500 dark:text-zinc-400; }
+  .kbd { @apply rounded border border-zinc-200 bg-zinc-50 px-1 font-mono text-[10px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800; }
+}
+
+.tip { position: relative; }
+.tip:hover > .tip-body, .tip:focus-within > .tip-body { opacity: 1; visibility: visible; transform: translateY(0); }
+.tip-body { position: absolute; z-index: 60; opacity: 0; visibility: hidden; transform: translateY(2px); transition: opacity .12s, transform .12s; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton { position: relative; overflow: hidden; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: shimmer 1.4s infinite; }
+.dark .skeleton::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .05), transparent); }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-full { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+}

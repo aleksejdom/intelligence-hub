@@ -1,0 +1,10 @@
+node_modules
+web/node_modules
+web/dist
+.git
+.env
+*.env
+server/test
+docs
+*.md
+!wordpress-plugin/**/readme.txt

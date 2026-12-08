@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /intern/
+User-agent: GPTBot
+Disallow: /
+Sitemap: http://localhost:8088/sitemap.xml

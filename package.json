@@ -1,0 +1,27 @@
+{
+  "name": "intelligence-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Intelligence Hub – SEO & GEO (internes Tool)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/src/index.js",
+    "dev": "node --watch server/src/index.js",
+    "build:web": "npm --prefix web run build",
+    "test": "node --test server/test/"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "cheerio": "^1.2.0",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  }
+}
