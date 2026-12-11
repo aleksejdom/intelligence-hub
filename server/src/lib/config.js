@@ -28,7 +28,10 @@ export const config = {
   workerConcurrency: Number(env.WORKER_CONCURRENCY || 2),
   // Nur für lokale Tests: erlaubt Crawler-Zugriff auf diese Hosts trotz SSRF-Schutz
   crawlerTestAllowHosts: env.NODE_ENV === 'production' ? [] : (env.CRAWLER_TEST_ALLOW_HOSTS || '').split(',').filter(Boolean),
+  // MCP-Server für KI-Assistenten (z. B. Claude): nur aktiv, wenn ein Token gesetzt ist (mind. 32 Zeichen)
+  mcpToken: env.MCP_TOKEN || '',
   userAgent: env.CRAWLER_USER_AGENT || 'IntelligenceHubBot/1.0 (+internal SEO audit)'
 };
 
 if (config.appSecret.length < 32) throw new Error('APP_SECRET muss mindestens 32 Zeichen lang sein');
+if (config.mcpToken && config.mcpToken.length < 32) throw new Error('MCP_TOKEN muss mindestens 32 Zeichen lang sein');

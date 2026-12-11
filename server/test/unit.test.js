@@ -51,3 +51,22 @@ test('Verschlüsselung & Passwort-Hashing', async () => {
   assert.equal(await verifyPassword('EinSicheresPasswort!', h), true);
   assert.equal(await verifyPassword('falsch', h), false);
 });
+
+test('MCP: Protokoll-Grundfunktionen ohne Datenbank', async () => {
+  const { handleRpc } = await import('../src/routes/mcp.js');
+  const init = await handleRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
+  assert.equal(init.result.protocolVersion, '2025-03-26');
+  assert.ok(init.result.capabilities.tools);
+  assert.equal((await handleRpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).result.protocolVersion, '2025-06-18');
+  assert.equal(await handleRpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
+  const list = await handleRpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  const names = list.result.tools.map(t => t.name);
+  for (const n of ['list_sites', 'get_keywords', 'get_pages', 'get_geo', 'set_keyword_target_url', 'start_rank_check']) assert.ok(names.includes(n), n);
+  for (const t of list.result.tools) { assert.equal(t.inputSchema.type, 'object'); assert.equal(typeof t.annotations.readOnlyHint, 'boolean'); }
+  assert.equal((await handleRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'gibt_es_nicht' } })).error.code, -32602);
+  assert.equal((await handleRpc({ jsonrpc: '2.0', id: 5, method: 'unbekannt' })).error.code, -32601);
+  assert.equal((await handleRpc({ foo: 1 })).error.code, -32600);
+  // Eingabeprüfung greift vor jedem Datenbankzugriff
+  const bad = await handleRpc({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'update_task', arguments: { task_id: 'keine-uuid' } } });
+  assert.equal(bad.result.isError, true);
+});

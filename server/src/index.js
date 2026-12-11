@@ -13,6 +13,7 @@ import { logError } from './lib/log.js';
 import authRoutes, { ensureAdmin } from './routes/auth.js';
 import apiRoutes from './routes/api.js';
 import connectorRoutes from './routes/connector.js';
+import mcpRoutes from './routes/mcp.js';
 import { startWorker, stopWorker, activeJobs } from './jobs/queue.js';
 import { startScheduler } from './jobs/handlers.js';
 import { FetchBlockedError } from './lib/safeFetch.js';
@@ -68,6 +69,7 @@ export async function buildApp() {
   await app.register(authRoutes);
   await app.register(connectorRoutes);
   await app.register(apiRoutes);
+  await app.register(mcpRoutes);
 
   if (fs.existsSync(webDist)) {
     await app.register(fastifyStatic, { root: webDist, prefix: '/', wildcard: true, maxAge: '1h' });
