@@ -74,7 +74,7 @@ Mit gesetztem `MCP_TOKEN` stellt der Hub unter `POST /mcp` einen MCP-Server bere
 - **Anmeldung**: `Authorization: Bearer <MCP_TOKEN>` (in Claude: eigener Connector mit Anmeldeart „API key“). Falls der Client keine Kopfzeile senden kann, funktioniert alternativ die geheime Adresse `/mcp/<MCP_TOKEN>` – dann steht der Token in der URL und damit ggf. in Proxy-Logs; die Kopfzeile ist vorzuziehen.
 - **Lesend**: `list_sites`, `get_site_overview`, `get_keywords`, `get_pages`, `get_tasks`, `get_geo`, `get_costs`.
 - **Schreibend, kostenlos**: `set_keyword_target_url`, `add_keywords`, `update_task`, `add_geo_prompts`, `start_crawl`.
-- **Kostenpflichtig (DataForSEO)**: `start_rank_check`, `run_geo_prompt` – liefern ohne `confirm=true` nur die Kostenschätzung und laufen immer über die Budgetkontrolle; `run_geo_prompt` nur bei freigegebenem GEO-Monitoring.
+- **Kostenpflichtig (DataForSEO)**: `start_rank_check`, `fetch_search_volume`, `run_geo_prompt` – liefern ohne `confirm=true` nur die Kostenschätzung und laufen immer über die Budgetkontrolle; `run_geo_prompt` nur bei freigegebenem GEO-Monitoring.
 - Der Token gibt vollen Zugriff auf diese Werkzeuge. Zum Sperren `MCP_TOKEN` ändern oder entfernen und neu deployen.
 
 ## Offene / eingeschränkte Funktionen

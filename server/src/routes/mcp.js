@@ -13,12 +13,13 @@ import * as budget from '../services/budget.js';
 import * as dfs from '../services/dataforseo.js';
 import * as rk from '../services/rankings.js';
 import * as geo from '../services/geo.js';
+import * as kw from '../services/keywords.js';
 import { providerStatus, PROVIDERS } from '../services/geoProviders.js';
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_INFO = { name: 'intelligence-hub', title: 'Intelligence Hub – SEO & GEO', version: process.env.APP_VERSION || 'dev' };
 const INSTRUCTIONS = 'Intelligence Hub: internes SEO- und GEO-Tool. Zuerst list_sites aufrufen; alle weiteren Werkzeuge nehmen als "site" die ID, die Domain oder den Namen einer Website. ' +
-  'Lesende Werkzeuge kosten nichts. start_rank_check und run_geo_prompt verursachen DataForSEO-Kosten: ohne confirm=true liefern sie nur die Kostenschätzung – vor confirm=true den Nutzer fragen. ' +
+  'Lesende Werkzeuge kosten nichts. start_rank_check, fetch_search_volume und run_geo_prompt verursachen DataForSEO-Kosten: ohne confirm=true liefern sie nur die Kostenschätzung – vor confirm=true den Nutzer fragen. ' +
   'Positionen stammen aus dem letzten Ranking-Check (last_checked beachten); "indexable" ist die technische Indexierbarkeit laut eigenem Crawl, kein Google-Indexstatus.';
 
 const toolError = msg => Object.assign(new Error(msg), { tool: true });
@@ -274,6 +275,27 @@ const TOOLS = [
       await enqueue('rank_collect', {}, { delaySec: m === 'test' ? 1 : 120, dedupeKey: 'rank_collect' });
       await logInfo(`MCP: Ranking-Check für ${s.name} ausgelöst (${r.queued} Keywords)`);
       return { ...info, started: true, queued: r.queued, note: 'Ergebnisse in einigen Minuten über get_keywords.' };
+    }
+  },
+  {
+    name: 'fetch_search_volume', annotations: rw('Suchvolumen abrufen (kostenpflichtig)', { openWorldHint: true }),
+    description: 'KOSTENPFLICHTIG (DataForSEO Keywords Data, SEO-Budget): ruft das monatliche Suchvolumen (Google Ads) für alle Keywords einer Website ab, die noch kein oder ein veraltetes Volumen haben. Werte aus anderen Projekten mit gleichem Standort werden kostenlos übernommen. Ohne confirm=true wird nur die Kostenschätzung geliefert. Vor confirm=true die Zustimmung des Nutzers einholen. Ergebnisse liegen nach einigen Minuten vor (get_keywords).',
+    inputSchema: { type: 'object', properties: { ...siteProp, force: { type: 'boolean', description: 'true = auch vorhandene Volumen neu abrufen' }, confirm: { type: 'boolean', description: 'true = Abfrage wirklich auslösen' } }, required: ['site'] },
+    args: z.object({ ...siteArg, force: z.boolean().optional(), confirm: z.boolean().optional() }),
+    async run(a) {
+      const s = await resolveSite(a.site);
+      const count = (await one(`SELECT COUNT(*)::int n FROM keywords WHERE site_id=$1 AND (${a.force ? 'true' : `search_volume IS NULL OR volume_updated < now() - interval '30 days'`})`, [s.id])).n;
+      if (!count) return { site: s.name, keywords: 0, started: false, note: 'Alle Keywords haben bereits ein aktuelles Suchvolumen.' };
+      const estimate = Math.round(dfs.estimate('search_volume', { count }) * 10000) / 10000;
+      const st = await budget.status('seo');
+      const m = await dfs.mode();
+      const allowed = m === 'test' || (m !== 'unconfigured' && !st.blocked && st.used + estimate <= st.budget);
+      const info = { site: s.name, keywords: count, estimate_usd: estimate, estimate_note: 'Höchstwert; aus anderen Projekten übernommene Werte kosten nichts.', budget: st, dataforseo_mode: m, allowed };
+      if (!a.confirm) return { ...info, started: false, note: 'Nur Kostenschätzung. Zum Auslösen nach Zustimmung des Nutzers erneut mit confirm=true aufrufen.' };
+      if (!allowed) throw toolError(m === 'unconfigured' ? 'DataForSEO ist nicht konfiguriert.' : `Budget reicht nicht: geschätzt ${estimate} USD, verfügbar ${st.remaining} USD.`);
+      const r = await kw.requestSearchVolume(s.id, { force: !!a.force });
+      await logInfo(`MCP: Suchvolumen für ${s.name} angefragt (${r.requested} neu, ${r.reused} aus Cache)`);
+      return { ...info, started: true, requested: r.requested, reused: r.reused, test: !!r.test, note: r.requested ? 'Ergebnisse in einigen Minuten über get_keywords.' : 'Alle Werte aus dem Cache übernommen.' };
     }
   },
   {
